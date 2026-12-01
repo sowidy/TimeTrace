@@ -40,12 +40,12 @@ class SingleInstanceTests(unittest.TestCase):
 
         GetLastError() 返回 0 表示「创建成功，之前没人占这个名字」。
         """
-        kernel32.CreateMutexW = MagicMock(side_effect=[123, 456])
+        kernel32.CreateMutexW = MagicMock(side_effect=[123, 456, 789])
         kernel32.GetLastError.return_value = 0
 
         handle = main._acquire_single_instance()
 
-        self.assertEqual(handle, (123, 456))
+        self.assertEqual(handle, (123, 456, 789))
         self.assertEqual([call.args[2] for call in kernel32.CreateMutexW.call_args_list],
                          list(main._INSTANCE_MUTEX_NAMES))
         # 句柄要一直持有到程序退出，所以这里绝不能调用 CloseHandle
