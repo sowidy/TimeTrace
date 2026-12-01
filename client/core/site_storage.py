@@ -127,7 +127,7 @@ def get_site_intervals_for_date(day):
     midnight = datetime.combine(day, datetime.min.time())
     end_of_day = midnight + timedelta(days=1)
     rows = get_site_fragments_for_date(day)
-    if len(rows) > 3000:
+    if len(rows) > 10000:
         return None
     result = []
     for row in rows:
