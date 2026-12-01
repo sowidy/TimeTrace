@@ -155,6 +155,21 @@ def secure_server():
         return parsed.hostname == "localhost"
 
 
+def http_warning():
+    """明文 HTTP 警告文案，供设置页在服务端地址旁显示；安全时返回 None。
+
+    只警告、不拦截：老部署可能确实跑在 HTTP 上，上传本身不受影响。
+    地址配错了（base_url 抛 ValueError）时也不在这里多嘴 ——
+    连接测试那边自会报错。
+    """
+    try:
+        if secure_server():
+            return None
+    except ValueError:
+        return None
+    return "当前使用 HTTP，传输未加密；公网部署请使用 HTTPS。"
+
+
 def upload_url():
     """上传接口的完整 URL。"""
     return base_url() + UPLOAD_PATH

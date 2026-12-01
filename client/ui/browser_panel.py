@@ -7,7 +7,7 @@ import sys
 
 from PySide6.QtCore import Qt, QTimer, QRectF
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QToolTip,
     QScrollArea, QVBoxLayout, QWidget)
 
@@ -217,7 +217,6 @@ class _WebsiteCategoryPie(QWidget):
         super().leaveEvent(event)
 
     def paintEvent(self, event):
-        import math
         t = _theme()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)

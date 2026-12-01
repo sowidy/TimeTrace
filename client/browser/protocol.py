@@ -4,7 +4,7 @@ import math
 import time
 from uuid import UUID
 
-from .sanitizer import normalize_host
+from browser.sanitizer import normalize_host
 
 BROWSERS = {"chrome": "chrome.exe", "edge": "msedge.exe",
             "brave": "brave.exe", "vivaldi": "vivaldi.exe"}

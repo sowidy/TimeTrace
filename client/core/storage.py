@@ -20,7 +20,6 @@ usage.db 文件，放在程序目录（打包后优先放在 %APPDATA%\\TimeTrac
 """
 import sqlite3
 import os
-import sys
 from contextlib import contextmanager
 from datetime import date, timedelta, datetime
 from threading import Lock

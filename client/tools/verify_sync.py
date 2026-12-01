@@ -1,6 +1,6 @@
 """Synthetic localhost sync check; uses temporary SQLite, never the user's data."""
 import argparse
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 import json
 from pathlib import Path
 import socket

@@ -26,15 +26,3 @@ _CLIENT_DIR = os.path.join(_ROOT, "client")
 # 放 0 号位置，保证优先用项目里的模块，而不是环境里可能存在的同名包
 if _CLIENT_DIR not in sys.path:
     sys.path.insert(0, _CLIENT_DIR)
-
-# 服务端的代码也在自己那一层做扁平导入：server/ 是一整棵「导入树」的根，
-# 它下面的 api/ db/ mail/ 都是包，包内互相引用写 `from db import users`
-# 这种以 server/ 为根的绝对导入（不是 `from server.db import users`）。
-# 所以测试要导入它们的话，server/ 本身也得在搜索路径上。
-#
-# 追加到**末尾**而不是插到前面：client/ 那边优先。两边目前没有重名的模块
-# （client 下面是 core/system/ui/net/tools 这几个包），但这个顺序是安全兜底 ——
-# 万一以后撞名了，坏掉的只是服务端测试，不会连累客户端那一堆。
-_SERVER_DIR = os.path.join(_ROOT, "server")
-if _SERVER_DIR not in sys.path:
-    sys.path.append(_SERVER_DIR)

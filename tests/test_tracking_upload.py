@@ -162,6 +162,52 @@ class TrackingUploadTests(TestCase):
         self.assertTrue(all(len(call.args[1]["days"]) <= 7 for call in post.call_args_list
                             if call.args[0] == "/web-usage/upload"))
 
+    def test_delete_device_data_reuses_stored_token(self):
+        token = "d" * 43
+        storage.set_setting(tracking_upload._device_token_key(), token)
+        key = str(uuid4())
+        summary = {"ok": True, "deleted": {"users": 1}}
+        with mock.patch.object(uploader, "get_or_create_user_key", return_value=key), \
+                mock.patch.object(uploader, "_machine_info",
+                                  return_value={"hostname": "t", "platform": "t",
+                                                "client_version": "t"}), \
+                mock.patch.object(tracking_upload, "post", return_value={"ok": True}) as post, \
+                mock.patch.object(tracking_upload, "_delete", return_value=summary) as delete:
+            self.assertEqual(tracking_upload.delete_device_data(), summary)
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[0], "/device/register")
+        self.assertEqual(post.call_args.args[2], token)
+        delete.assert_called_once_with("/device-data/" + key, token)
+
+    def test_delete_device_data_generates_token_when_unregistered(self):
+        self.assertEqual(tracking_upload.device_token(), "")
+        key = str(uuid4())
+        with mock.patch.object(uploader, "get_or_create_user_key", return_value=key), \
+                mock.patch.object(uploader, "_machine_info",
+                                  return_value={"hostname": "t", "platform": "t",
+                                                "client_version": "t"}), \
+                mock.patch.object(tracking_upload, "post", return_value={"ok": True}) as post, \
+                mock.patch.object(tracking_upload, "_delete",
+                                  return_value={"ok": True, "deleted": {}}) as delete:
+            self.assertEqual(tracking_upload.delete_device_data(), {"ok": True, "deleted": {}})
+        token = tracking_upload.device_token()
+        self.assertEqual(len(token), 43)
+        self.assertEqual(post.call_args.args[2], token)
+        delete.assert_called_once_with("/device-data/" + key, token)
+
+    def test_delete_device_data_failure_surfaces(self):
+        token = "e" * 43
+        storage.set_setting(tracking_upload._device_token_key(), token)
+        with mock.patch.object(uploader, "get_or_create_user_key", return_value=str(uuid4())), \
+                mock.patch.object(uploader, "_machine_info",
+                                  return_value={"hostname": "t", "platform": "t",
+                                                "client_version": "t"}), \
+                mock.patch.object(tracking_upload, "post", return_value={"ok": True}), \
+                mock.patch.object(tracking_upload, "_delete",
+                                  side_effect=tracking_upload.UploadFailure(401)):
+            with self.assertRaises(tracking_upload.UploadFailure):
+                tracking_upload.delete_device_data()
+
 
 class CombinedUploadTests(TestCase):
     def setUp(self):

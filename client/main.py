@@ -102,6 +102,11 @@ def main():
         wizard = _FirstRunWizard()
         wizard.exec()  # exec() 会阻塞在这里，直到用户点「开始使用」关掉窗口
 
+    # 每日上传的开关还没定过（引导窗出现之前的老版本），启动时问一次再定。
+    # 引导窗里已经问过的不会重复弹；已经在设置里改过的也不会再问。
+    from ui.dashboard import prompt_daily_upload_if_unset
+    prompt_daily_upload_if_unset()
+
     # 崩溃恢复：检测上一次异常退出
     # 上一次异常退出时，最后一条记录在数据库里可能没有正常收尾。
     # 这里只是查一下留个记录点，实际不需要补数据——因为监控线程启动后会从「当前时刻」重新开始计时，历史片段已经在 flush 时写进去了。

@@ -1,0 +1,18 @@
+# Minimal ruff config for CI (see .github/workflows/ci.yml).
+# Kept deliberately small: pyflakes-style correctness (F) plus
+# pycodestyle errors (E). No style reform is intended.
+[tool.ruff.lint]
+select = ["E", "F"]
+ignore = [
+  # The repo has no line-length convention: long Chinese comments and
+  # test names run past 88 columns everywhere (743 E501s at the
+  # default length). Enforcing E501 would be a repo-wide reformat,
+  # not a lint gate.
+  "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# dashboard.py sets its theme colours via globals()[name] = value in
+# apply_theme(), which static analysis cannot see; the F821s there are
+# false positives, not missing definitions.
+"client/ui/dashboard.py" = ["F821"]

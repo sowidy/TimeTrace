@@ -1,9 +1,10 @@
 """客户端 .env 支持的测试。
 
-这个文件里最要紧的是 TestParsersAgree：客户端的解析器是**刻意**从服务端那份
-复制来的（理由见 client/core/envfile.py 开头），代价就是两份实现可能悄悄漂移 ——
-同一个 .env 在服务端和客户端解析出不同结果，而且症状极难查（一边好一边坏）。
-那条测试把同一批输入同时喂给两份实现、要求结果逐字相同，就是给这个代价兜底。
+注意：拆库前这里还有一个 TestParsersAgree，把同一批输入同时喂给客户端
+（client/core/envfile.py）和服务端（server/config.py）两份 .env 解析器、要求
+结果逐字相同。客户端的解析器是**刻意**从服务端那份复制来的（理由见
+client/core/envfile.py 开头），两份实现可能悄悄漂移。拆库后这条跨仓库测试
+没法在任一边单独跑，已移除；改动任一边解析器时请手动对照另一边。
 """
 import importlib
 import os
@@ -12,54 +13,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-# tests/__init__.py 把 client/ 插在 sys.path 前面、server/ 追加在后面，
-# 所以 `import config` 拿到的是 server/config.py，客户端的要写 core.config。
-import config as server_config
 from core import config as client_config
 from core import envfile, paths
-
-
-class TestParsersAgree(unittest.TestCase):
-    """两份 .env 解析器必须逐字一致 —— 漂移了就在这里红。"""
-
-    # 挑的都是两边写得不一样就会露馅的地方：引号、转义、注释、空值、异常行。
-    CASES = [
-        "A=1",
-        "A=1\nB=two",
-        "export A=1",
-        "# 整行注释\n\n   \n   # 缩进的注释\nA=1\n",
-        'A="  x y  "',
-        r'A="a\nb"',
-        r'A="C:\\dir"',
-        r"A='a\nb'",
-        "A=1 # 说明",
-        "A=ab#cd",
-        "A=ab==",
-        "JUSTAWORD\nA=1\n=2",
-        "A=",
-        "MYVAR=1",
-        "  A  =  1  ",
-        # 引号优先于注释：`#` 夹在引号里时不能被当成注释砍掉。
-        # 这个顺序是有讲究的，反过来写 `A="a # b"` 会被截成 `"a`。
-        'A="a # b"',
-    ]
-
-    def test_parse_env_text_agrees(self):
-        for text in self.CASES:
-            with self.subTest(text=text):
-                self.assertEqual(envfile.parse_env_text(text),
-                                 server_config.parse_env_text(text))
-
-    def test_apply_env_agrees(self):
-        for mapping, existing in (({"A": "1"}, {}),
-                                  ({"A": "dotenv", "B": "2"}, {"A": "shell"})):
-            with self.subTest(mapping=mapping):
-                client_env, server_env = dict(existing), dict(existing)
-                envfile.apply_env(mapping, client_env)
-                server_config.apply_env(mapping, server_env)
-                self.assertEqual(client_env, server_env)
-
-
 class TestClientEnvFile(unittest.TestCase):
     def test_candidates_collapse_in_source_mode(self):
         """program_dir() 和 app_data_dir() 在源码模式下是同一个目录，要去重。"""

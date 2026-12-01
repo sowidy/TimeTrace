@@ -1,6 +1,6 @@
 """Build privacy-reduced 15-minute bins from local fragments."""
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 import heapq
 
 from core import storage

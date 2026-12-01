@@ -414,28 +414,10 @@ class UploaderTestCase(unittest.TestCase):
         self.assertFalse(uploader.looks_like_email("@example.com"))
         self.assertFalse(uploader.looks_like_email("user@"))
 
-    def test_email_rule_matches_server_exactly(self):
-        """客户端的邮箱规则必须和服务端**逐字一致**。
-
-        这条测试的存在理由：两边一旦漂移，客户端更严会把合法地址挡在外面
-        （用户没有任何办法绕过），更松则会把注定 422 的东西发出去
-        （用户看到一句看不懂的报错）。所以直接把两边跑一遍对比。
-        """
-        # server 是扁平导入，tests/__init__.py 已经把 server/ 放进了 sys.path
-        from api.schemas import UploadRequest
-
-        samples = ["a@b.com", "  a@b.com  ", "没有at符号", "@example.com",
-                   "user@", "", "   "]
-        for value in samples:
-            with self.subTest(value=value):
-                client_ok = uploader.looks_like_email(value)
-                try:
-                    UploadRequest._email_shape(value)
-                    server_ok = bool((value or "").strip())
-                except ValueError:
-                    server_ok = False
-                self.assertEqual(client_ok, server_ok,
-                                 f"两端对 {value!r} 的看法不一致")
+    # 注意：拆库前这里还有一条 test_email_rule_matches_server_exactly，把客户
+    # 端的邮箱规则和服务端 api.schemas.UploadRequest._email_shape 逐字对比。
+    # 拆库后这条跨仓库测试没法在客户端单独跑，已移除；改动任一边邮箱规则时
+    # 请手动对照另一边（服务端见 TimeTraceServer tests/test_email_shape.py）。
 
     # ── 上传载荷里的邮箱 ──
 

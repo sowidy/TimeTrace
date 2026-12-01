@@ -33,8 +33,7 @@ from core.timeutil import beijing_now, beijing_today
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea,
     QPushButton, QFrame, QMessageBox, QDialog, QCheckBox,
-    QComboBox, QLineEdit, QStackedWidget, QSlider, QApplication,
-    QFileDialog, QDateEdit, QLayout, QToolTip,
+    QComboBox, QLineEdit, QSlider, QFileDialog, QDateEdit, QLayout, QToolTip,
 )
 # QtCore 是「不涉及界面」的基础设施：Qt 是各种枚举常量集合
 # （如 Qt.AlignCenter 居中、Qt.NoPen 不要描边），QTimer 是定时器，
@@ -59,8 +58,7 @@ from core.storage import (
     get_stats, get_summary_range, get_daily_total, get_available_dates,
     get_week_stats, get_week_app_stats,
     get_hourly_stats, get_fragments_for_date,
-    format_duration, format_duration_short, format_time_short,
-    clear_all_data, get_ignored_apps,
+    format_duration_short, clear_all_data, get_ignored_apps,
     add_ignored_app, remove_ignored_app,
     get_setting, set_setting, get_display_name,
 )
@@ -77,6 +75,7 @@ from core.exporter import write_summary_csv, export_all, data_dir
 # config 是从 core 包导入的客户端配置（服务端地址、端口都在那儿）。
 from core import config
 from net import uploader
+from net import tracking_upload
 from ui.bgworker import BgWorker
 
 # ── 字体探测与创建 ────────────────────────────────────────────
@@ -1247,6 +1246,32 @@ class _FirstRunWizard(QDialog):
         self.accept()
 
 
+def prompt_daily_upload_if_unset(parent=None):
+    """upload_enabled 还没定过时，启动时问一次要不要开每日上传。
+
+    只在「键从来没被写过」时弹：首次运行走引导窗（_FirstRunWizard 里已经
+    问过并写过这个键），所以新用户到不了这里；到这里的是引导窗出现之前
+    就装好的老版本 —— 那些安装一直按「默认开」在传，从没被问过。
+    已经定过的（无论开还是关）一律不动，绝不重复打扰。
+
+    返回 "1"（开启）/"0"（不开启）/None（以前已定过，本次什么都没做）。
+    关掉窗口（没点任何按钮）按「暂不开启」算 —— 默认不开，不偷偷上传。
+    """
+    if get_setting("upload_enabled") is not None:
+        return None
+    box = QMessageBox(parent)
+    box.setWindowTitle(APP_TITLE)
+    box.setText("是否开启每日上传？\n每天把「应用名 + 使用时长」上传到服务器，用于生成每日报告。\n不上传窗口标题、键盘输入或截图。\n（之后随时可以在设置里改。）")
+    enable_btn = box.addButton("开启每日上传", QMessageBox.AcceptRole)
+    later_btn = box.addButton("暂不开启", QMessageBox.RejectRole)
+    # 默认按钮是「暂不开启」：回车、Esc、关窗口都等于不开。
+    box.setDefaultButton(later_btn)
+    box.exec()
+    chosen = "1" if box.clickedButton() is enable_btn else "0"
+    set_setting("upload_enabled", chosen)
+    return chosen
+
+
 class Dashboard(QWidget):
     """主窗口：一个无边框、圆角、带三个标签页的仪表盘。
 
@@ -1769,7 +1794,7 @@ class Dashboard(QWidget):
         # 那句话就不成立了，留着等于骗人。
         if get_setting("upload_enabled", "1") == "1":
             net_line = (ACCENT, "•",
-                        f"数据上传已开启：每天会把「应用名 + 使用时长」发往服务器，用于生成每日报告")
+                        "数据上传已开启：每天会把「应用名 + 使用时长」发往服务器，用于生成每日报告")
         else:
             net_line = (GREEN, "✓", "数据上传已关闭，程序不会发出任何网络请求")
 
@@ -1894,6 +1919,15 @@ class Dashboard(QWidget):
         up_desc.setWordWrap(True)
         up_lay.addWidget(up_desc)
 
+        # 明文 HTTP 警告：只在服务端地址是公网 HTTP 时出现，提醒用户换 HTTPS。
+        # 只警告、不拦截上传（见 config.http_warning）。
+        self.lbl_http_warning = QLabel(config.http_warning() or "")
+        self.lbl_http_warning.setFont(_font(11))
+        self.lbl_http_warning.setStyleSheet(f"color:{AMBER};")
+        self.lbl_http_warning.setWordWrap(True)
+        self.lbl_http_warning.setVisible(bool(self.lbl_http_warning.text()))
+        up_lay.addWidget(self.lbl_http_warning)
+
         self.chk_upload = QCheckBox("自动上传（每天一次）")
         self.chk_upload.setFont(_font(11))
         self.chk_upload.setStyleSheet(chk_style)
@@ -1957,8 +1991,10 @@ class Dashboard(QWidget):
         up_btn_row.setSpacing(8)
         self.btn_upload = _flat_button("立即上传", self._upload_now)
         self.btn_conn = _flat_button("测试连接", self._test_connection)
+        self.btn_delete_data = _flat_button("删除我的设备数据", self._delete_my_data)
         up_btn_row.addWidget(self.btn_upload)
         up_btn_row.addWidget(self.btn_conn)
+        up_btn_row.addWidget(self.btn_delete_data)
         up_btn_row.addStretch()   # 弹簧：让按钮靠左排，不被拉开
         up_lay.addLayout(up_btn_row)
 
@@ -2318,6 +2354,11 @@ class Dashboard(QWidget):
     def _refresh_upload_status(self):
         """刷新「最近上传」那一行。"""
         lines = [f"服务器：{config.base_url()}"]
+        # 警告也跟在地址后面出现一次：上面卡片里的那行是常驻提醒，
+        # 这里是「这个地址本身」的标注，展开详情时一眼就能对上。
+        warning = config.http_warning()
+        if warning:
+            lines.append(warning)
         # 只有真读到 .env 才多这一行。客户端没有日志文件，而 .env 有两个
         # 候选位置（exe 旁边 / %APPDATA%），「改了一份却没生效」几乎总是
         # 改错了那一份 —— 把实际生效的显示出来，这种问题一眼就能看出来。
@@ -2359,6 +2400,22 @@ class Dashboard(QWidget):
             self.lbl_conn.setStyleSheet(f"color:{GREEN if ok else RED};")
             self.lbl_conn.setText(result.get("message", ""))
             self.lbl_conn.setVisible(bool(self.lbl_conn.text()))
+        elif name == "delete_data":
+            self.btn_delete_data.setEnabled(True)
+            self.btn_delete_data.setText("删除我的设备数据")
+            if result.get("ok"):
+                deleted = result.get("deleted") or {}
+                total = sum(v for v in deleted.values() if isinstance(v, int))
+                QMessageBox.information(
+                    self, "已删除",
+                    f"服务器上的本设备数据已全部删除（共 {total} 行）。")
+            else:
+                status = result.get("reason", "error")
+                msg = tracking_upload.describe_status(status)
+                if status == "error":
+                    # describe_status 里 "error" 那句是上传口径，这里换成删除口径。
+                    msg = "删除时发生异常，请重试"
+                QMessageBox.warning(self, "删除失败", msg)
         elif name == "subscribe":
             self.btn_subscribe.setEnabled(True)
             self.btn_subscribe.setText("保存")
@@ -2411,6 +2468,32 @@ class Dashboard(QWidget):
         self.lbl_conn.setText("正在连接…")
         self.lbl_conn.show()
         self._start_bg("health", uploader.fetch_health)
+
+    def _delete_my_data(self):
+        """点「删除我的设备数据」：二次确认后在后台调删除接口。
+
+        只删服务端那份（应用记录、网站记录、时间线、订阅、邮件记录），
+        本机统计和设置不受影响。删完之后下次上传会重新在服务端建档，
+        之前的数据不会回来。
+        """
+        answer = QMessageBox.question(
+            self, "删除我的设备数据",
+            "这会删除服务器上保存的本设备全部数据，包括应用使用记录、"
+            "网站记录、时间线、订阅和邮件记录，且无法恢复。\n\n"
+            "本地统计不受影响。确定要删除吗？",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        self.btn_delete_data.setEnabled(False)
+        self.btn_delete_data.setText("删除中…")
+        self._start_bg("delete_data", self._run_delete_my_data)
+
+    def _run_delete_my_data(self):
+        """后台线程里调删除接口；失败时返回和上传一样的状态字符串。"""
+        try:
+            return tracking_upload.delete_device_data()
+        except tracking_upload.UploadFailure as exc:
+            return {"ok": False, "reason": str(exc)}
 
     def _update_idle_preset_style(self, current_secs):
         """把「等于当前设置」的那个快捷按钮涂成主题色，其余恢复灰色。

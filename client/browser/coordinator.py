@@ -1,7 +1,7 @@
 """Desktop-authoritative grants, bounded to the 10-minute replay window."""
 from collections import deque
 
-from .protocol import BROWSERS
+from browser.protocol import BROWSERS
 
 
 class BrowserCoordinator:

@@ -21,7 +21,6 @@ import win32gui
 import win32ui
 from PIL import Image, ImageDraw, ImageFont
 import os
-import glob as globmod
 
 # ── Windows API 常量与结构体 ──────────────────────────────────
 # 这些常量是 Windows 头文件里定义好的固定数值，含义由系统约定，

@@ -1,10 +1,12 @@
 """Independent opt-in uploads to the configured HTTP(S) server; no token logging."""
 from datetime import timedelta
+import hashlib
 import json
 import secrets
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from core import config, storage, site_storage, timeline
@@ -40,6 +42,52 @@ def _post(path, payload, token):
         raise UploadFailure(exc.code) from None
     except (OSError, ValueError):
         raise UploadFailure() from None
+
+
+def _device_token_key():
+    """本设备 Bearer token 在设置表里的键。
+
+    凭据按服务端地址分桶：换了服务器就换一把 token，绝不在另一个
+    服务端上复用同一把 —— 和 run_once 里注册时的逻辑是同一处。
+    """
+    return "device_token_" + hashlib.sha256(config.base_url().encode()).hexdigest()[:16]
+
+
+def device_token():
+    """本设备在当前服务端上的 Bearer token；没注册过返回 ""。"""
+    return storage.get_setting(_device_token_key(), "")
+
+
+def _delete(path, token):
+    request = urllib.request.Request(config.base_url() + config.API_PREFIX + path,
+        method="DELETE", headers={"Authorization": "Bearer " + token})
+    try:
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=config.REQUEST_TIMEOUT) as response:
+            result = json.loads(response.read(1024 * 1024))
+        if result.get("ok") is not True:
+            raise UploadFailure()
+        return result
+    except urllib.error.HTTPError as exc:
+        raise UploadFailure(exc.code) from None
+    except (OSError, ValueError):
+        raise UploadFailure() from None
+
+
+def delete_device_data():
+    """删除服务端保存的本设备全部数据；返回服务端返回的删除汇总。
+
+    设备还没注册过时先注册（沿用上传时的同一套凭据）：服务端只认
+    token，不认「我就是这台设备」这种口头说法；没 token 连「只能删
+    自己的数据」都无从验证。
+    """
+    from net import uploader
+    token = device_token()
+    if not token:
+        token = secrets.token_urlsafe(32)
+        storage.set_setting(_device_token_key(), token)
+    meta = {"user_key": uploader.get_or_create_user_key(), **uploader._machine_info()}
+    post("/device/register", meta, token)
+    return _delete("/device-data/" + urllib.parse.quote(meta["user_key"], safe=""), token)
 
 
 def post(path, payload, token):
@@ -80,12 +128,10 @@ def run_once(force=False):
         from net import uploader
         meta = {"user_key": uploader.get_or_create_user_key(), **uploader._machine_info()}
         # Persist before registering. Scope credentials by server URL, never reuse at another server.
-        import hashlib
-        token_key = "device_token_" + hashlib.sha256(config.base_url().encode()).hexdigest()[:16]
-        token = storage.get_setting(token_key, "")
+        token = device_token()
         if not token:
             token = secrets.token_urlsafe(32)
-            storage.set_setting(token_key, token)
+            storage.set_setting(_device_token_key(), token)
         try:
             post("/device/register", meta, token)
         except UploadFailure as exc:

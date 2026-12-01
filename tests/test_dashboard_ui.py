@@ -210,7 +210,100 @@ class DashboardUiTests(unittest.TestCase):
         self.assertIn("应用最近上传：2026-11-02 18:52", summary)
         self.assertIn("网站上传：服务端暂时无法写入数据", summary)
 
-    def test_email_field_has_readable_background_in_both_themes_and_disabled_state(self):
+    def test_daily_upload_prompt_asks_once_when_key_absent(self):
+        """upload_enabled 没定过才问一次；定过（开或关）就不再打扰；关窗按「不开」算。"""
+
+        class FakeMessageBox:
+            AcceptRole = 0
+            RejectRole = 1
+            next_click_text = "开启每日上传"
+
+            def __init__(self, parent=None):
+                self._buttons = {}
+
+            def setWindowTitle(self, title):
+                pass
+
+            def setText(self, text):
+                pass
+
+            def addButton(self, text, role):
+                button = object()
+                self._buttons[text] = button
+                return button
+
+            def setDefaultButton(self, button):
+                pass
+
+            def exec(self):
+                return 0
+
+            def clickedButton(self):
+                if self.next_click_text is None:
+                    return None
+                return self._buttons[self.next_click_text]
+
+        with mock.patch.object(self.ui, "QMessageBox", FakeMessageBox):
+            FakeMessageBox.next_click_text = "开启每日上传"
+            self.assertEqual(self.ui.prompt_daily_upload_if_unset(), "1")
+            self.assertEqual(storage.get_setting("upload_enabled"), "1")
+            # 键已定，再调一次不该再弹（下面把选择改回「没定过」重测另一路）。
+            from core.storage import _get_conn
+            with _get_conn() as conn:
+                conn.execute("DELETE FROM settings WHERE key = 'upload_enabled'")
+            FakeMessageBox.next_click_text = None  # 关窗，没点任何按钮
+            self.assertEqual(self.ui.prompt_daily_upload_if_unset(), "0")
+            self.assertEqual(storage.get_setting("upload_enabled"), "0")
+
+    def test_daily_upload_prompt_leaves_decided_setting_untouched(self):
+        class NoDialog:
+            def __init__(self, *args, **kwargs):
+                raise AssertionError("键已定过，不该再弹框")
+
+        storage.set_setting("upload_enabled", "0")
+        with mock.patch.object(self.ui, "QMessageBox", NoDialog):
+            self.assertIsNone(self.ui.prompt_daily_upload_if_unset())
+        self.assertEqual(storage.get_setting("upload_enabled"), "0")
+
+    def test_http_warning_shows_for_public_http_server(self):
+        from core import config
+        window = self.dashboard()
+        self.assertEqual(window.lbl_http_warning.text(), "")
+        self.assertTrue(window.lbl_http_warning.isHidden())
+        with mock.patch.object(config, "SERVER_URL", "http://203.0.113.2:8000"):
+            window = self.dashboard()
+            self.assertIn("HTTPS", window.lbl_http_warning.text())
+            self.assertFalse(window.lbl_http_warning.isHidden())
+            self.assertIn("HTTPS", window.lbl_upload_status.text())
+
+    def test_delete_my_data_button_asks_before_doing_anything(self):
+        from net import tracking_upload
+
+        class FakeMessageBox:
+            Yes = 0x4000
+            No = 0x10000
+            answer = No
+
+            @classmethod
+            def question(cls, *args, **kwargs):
+                return cls.answer
+
+        window = self.dashboard()
+        self.assertEqual(window.btn_delete_data.text(), "删除我的设备数据")
+        started = []
+        with mock.patch.object(self.ui, "QMessageBox", FakeMessageBox), \
+                mock.patch.object(window, "_start_bg", side_effect=lambda name, fn: started.append(name)), \
+                mock.patch.object(tracking_upload, "delete_device_data") as delete:
+            FakeMessageBox.answer = FakeMessageBox.No
+            window.btn_delete_data.click()
+            delete.assert_not_called()
+            self.assertEqual(started, [])
+            self.assertTrue(window.btn_delete_data.isEnabled())
+            FakeMessageBox.answer = FakeMessageBox.Yes
+            window.btn_delete_data.click()
+            self.assertEqual(started, ["delete_data"])
+            self.assertFalse(window.btn_delete_data.isEnabled())
+            self.assertEqual(window.btn_delete_data.text(), "删除中…")
         def luminance(color):
             channels = [color.redF(), color.greenF(), color.blueF()]
             linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in channels]

@@ -11,9 +11,9 @@ from PySide6.QtNetwork import QHostAddress
 from PySide6.QtWebSockets import QWebSocketServer
 
 from core import storage, site_storage
-from .coordinator import BrowserCoordinator
-from .protocol import BROWSERS, parse_message, segment
-from .identity import BUNDLED_EXTENSION_ID
+from browser.coordinator import BrowserCoordinator
+from browser.protocol import BROWSERS, parse_message, segment
+from browser.identity import BUNDLED_EXTENSION_ID
 
 log = logging.getLogger(__name__)
 
