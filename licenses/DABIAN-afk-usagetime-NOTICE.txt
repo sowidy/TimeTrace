@@ -2,14 +2,34 @@ Project: DABIAN-afk/usagetime
 URL: https://github.com/DABIAN-afk/usagetime
 Reviewed revision: 0928decb6a576c0276bbd001cf8c615553109fb1
 Reviewed on: 2026-10-25
+Re-checked on: 2026-12-01
 README Git blob: 9cde60cb7ed45164174a2a918c4a48040d89e26d
 Evidence: https://github.com/DABIAN-afk/usagetime/blob/0928decb6a576c0276bbd001cf8c615553109fb1/README.md
+Raw README at pinned revision: https://raw.githubusercontent.com/DABIAN-afk/usagetime/0928decb6a576c0276bbd001cf8c615553109fb1/README.md
 
 Verbatim license declaration in the upstream README:
 
 ## License
 
 MIT
+
+The upstream README also displays a License-MIT badge
+(https://img.shields.io/badge/License-MIT-green). No copyright year or
+holder line appears anywhere in the README.
+
+Re-check 2026-12-01: the repository's current HEAD is still 0928decb, the
+same revision reviewed on 2026-10-25. The root file listing on the
+repository page shows no LICENSE, LICENSE.txt or LICENSE.md file (root
+files: tests, .gitignore, README.md, app.spec, autostart.py, build.bat,
+dashboard.py, generate_icon.py, icons.py, main.py, monitor.py,
+requirements.txt, storage.py, tray.py, 图标.png, 预览1.png, 预览2.png).
+The License section of the README at the pinned revision is exactly the two
+lines quoted above. No standalone license text and no copyright holder were
+found. The record therefore remains INCOMPLETE: only a README-level "MIT"
+declaration exists. (The GitHub REST API could not be used for this
+re-check; it returned HTTP 403 to the fetch tool. The conclusion rests on
+the repository page's root file listing and the raw README at the pinned
+revision, both fetched 2026-12-01.)
 
 TimeTrace's desktop client is derived from this project, including its local
 application tracking, storage, UI, tray and packaging foundation. Existing

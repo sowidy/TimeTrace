@@ -1,6 +1,6 @@
 # 第三方来源与许可证
 
-核对日期：2026-10-25。本项目仓库为 https://github.com/sowidy/TimeTrace。
+核对日期：2026-10-25；上游 usagetime 许可复核：2026-12-01。本项目仓库为 https://github.com/sowidy/TimeTrace。
 项目新增贡献按随附 `LICENSE` 的 MIT 条款提供；上游代码、图片和依赖保留其原有权利，
 本项目的许可证不替代第三方许可证，也不代表所有第三方内容已完成授权确认。
 
@@ -14,8 +14,16 @@
 - 该版本 README 的 License 部分声明 **MIT**，但未找到独立的许可证全文和版权署名行。
   本项目保留声明及证据于 `licenses/DABIAN-afk-usagetime-NOTICE.txt`，不虚构上游年份、
   版权人或授权确认。当前取得的是 README 声明，完整上游许可记录仍待补充。
-- 客户端自带 `图标.png` 等素材的独立权属未完成核对，不因本项目新增 MIT 文件而
+- 2026-12-01 复核：上游仓库当前 HEAD 仍为 `0928decb`（与核对版本一致）；仓库根目录
+  文件清单中无 LICENSE / LICENSE.txt / LICENSE.md 文件；README 的 License 一节全文
+  仅为 `## License` + `MIT` 两行，另有一枚 `License-MIT` 徽章，未见版权年份或版权人
+  署名。结论不变：仅有 README 的 MIT 声明，仍无独立许可全文、无版权人，记录仍不完整。
+  （GitHub API 未能用于复核，返回 HTTP 403；结论依据仓库页面根目录文件清单与 pinned
+  commit 的 README 原文，二者均于 2026-12-01 取得。）
+- 客户端自带 `图标.png`（`client/assets/图标.png`，打包时由 `tools/generate_icon.py`
+  转为 `app.ico`）等素材的独立权属**仍未核实、未获确认**，不因本项目新增 MIT 文件而
   自动取得新的授权；正式发行前应确认素材许可或使用自有、明确许可的替代素材。
+  本文件不声称该素材已获授权。
 
 ## Planshit/Tai：网站统计设计参考
 
@@ -62,6 +70,25 @@ LGPLv3/GPLv3 原文，允许用户替换、修改和调试所用动态库，不�
 官方说明：https://www.qt.io/development/open-source-lgpl-obligations
 和 https://doc.qt.io/qtforpython-6/licenses.html 。
 PyInstaller 说明：https://pyinstaller.org/en/stable/license.html 。
+
+## 分发 .exe 时的 LGPL 合规要点
+
+客户端打包为 PyInstaller **onedir** 模式（`client/app.spec`：`EXE(..., exclude_binaries=True)`
++ `COLLECT`，产物为 `client/dist/TimeTrace/TimeTrace.exe` 所在的整个文件夹；
+`client/build.bat` 分发时要求打包该文件夹）。分发该文件夹时须同时做到：
+
+- 随包附带 LGPL-3.0 许可原文（`licenses/LGPL-3.0-only.txt`；打包脚本
+  `client/tools/collect_licenses.py` 的 `stage()` 已把 `LICENSE`、`NOTICE`、
+  `THIRD_PARTY_NOTICES.md` 和 `licenses/` 复制进发行文件夹）及所用依赖的许可收集结果
+  （`licenses/dependencies/` 与 `DEPENDENCIES.json`）。
+- 在发行包内声明该二进制包含 LGPL 许可的库（PySide6 / Qt / Shiboken），并列出实际
+  打入的 Qt 模块；仅 GPL 的模块（如实际打入）须按 GPL 要求另行处理。
+- 替换/重链接：Qt 库以 DLL 形式随发行文件夹一起分发，与 `TimeTrace.exe` 位于同一发行
+  目录内（PyInstaller 版本未锁定，DLL 所在子目录以实际构建为准）。用户可用兼容版本
+  自行构建的 Qt DLL 替换同名文件，无需重新打包 exe；替换后仍需按发行环境验证可运行性。
+  不得对用户为替换库而进行的逆向工程另设限制。
+- 上述内容不替代 LGPLv3 要求的对应源码提供义务：发行时还需提供所用 Qt/PySide6 库的
+  完整对应源码及必要构建/安装信息，或采用许可证允许的有效源码提供方式。
 
 ## 发布时保留的文件
 

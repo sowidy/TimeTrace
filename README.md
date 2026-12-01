@@ -1,28 +1,30 @@
 # TimeTrace
 
+[![CI](https://github.com/sowidy/TimeTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/sowidy/TimeTrace/actions/workflows/ci.yml)
+
 Windows 桌面屏幕使用时间统计工具，帮助你了解每天在各个应用上花费的时间。
 
 客户端基于 [DABIAN-afk/usagetime](https://github.com/DABIAN-afk/usagetime) 重构扩展；
 网站统计设计参考 [Planshit/Tai](https://github.com/Planshit/Tai)。
-本项目仓库为 [sowidy/TimeTrace](https://github.com/sowidy/TimeTrace)，与两个上游项目独立维护。
 新构建使用 `TimeTrace.exe`、`%APPDATA%\TimeTrace` 和 `TIMETRACE_*` 配置键。旧版的 `UsageTracker` 数据目录、`USAGETIME_*` 配置键及浏览器连接路径仍可兼容读取，升级不会自动搬迁数据库。
-已有部署的数据库名与账号无需改名；只需让服务端配置继续指向原库，详见[升级说明](server/deploy/README.md#更新已有服务器)。
 来源、许可证及尚待确认的许可事项见 [第三方声明](THIRD_PARTY_NOTICES.md)。
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue)
 ![PySide6](https://img.shields.io/badge/UI-PySide6-4FC08D)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-项目分两半，各自能独立工作：
+TimeTrace 分三个独立仓库，各自能独立运作：
 
-- **客户端**（`client/`）—— PySide6 桌面程序，采集本机使用时长，打包成
-  `TimeTrace.exe`。**不依赖服务端也能完整使用**。详见 **[client/README.md](client/README.md)**
-- **服务端**（`server/`）—— FastAPI + MySQL，接收客户端上传的数据并按订阅发报告邮件。
-  详见 **[server/README.md](server/README.md)**
+- **客户端**（本仓库，`sowidy/TimeTrace`）—— PySide6 桌面程序，采集本机使用时长，
+  打包成 `TimeTrace.exe`。**不依赖服务端也能完整使用**。详见 **[client/README.md](client/README.md)**
+- **服务端**（[`sowidy/TimeTraceServer`](https://github.com/sowidy/TimeTraceServer)）——
+  FastAPI + MySQL，接收客户端上传的数据并按订阅发每日 / 每周报告邮件。
+- **安卓端**（[`sowidy/AppTimeTrace`](https://github.com/sowidy/AppTimeTrace)）——
+  Android 应用，同样向服务端上传使用数据。
 
 ## 功能特性
 
-**客户端**（细节见 [client/README.md](client/README.md#功能特性)）
+（细节见 [client/README.md](client/README.md#功能特性)）
 
 - **实时监控 / 智能休眠** — 每秒检测前台窗口精确计时，检测到无操作自动停止计时
 - **今日 / 本周统计** — 24 小时柱状图 + 7 天趋势图
@@ -31,74 +33,43 @@ Windows 桌面屏幕使用时间统计工具，帮助你了解每天在各个应
 - **防止重复计时** — 只允许一个实例运行
 - **系统托盘 / 暂停恢复 / 忽略列表 / 开机自启**
 - **自动导出** — 每天/每周/每月写成 CSV，按「年/月/日」分层存放
-- **订阅每日报告** — 在设置里填邮箱，服务端据此发报告邮件
+- **订阅每日报告** — 在设置里填邮箱，服务端据此发报告邮件（需自建服务端并配置 SMTP；
+  邮件示例见 [TimeTraceServer](https://github.com/sowidy/TimeTraceServer)）
 
-**服务端**（细节见 [server/README.md](server/README.md)）
+**隐私保护** — 不采集键盘输入、不截屏；应用上传仅含应用名和时长，网站图表另需主动开启域名、每小时用量及起止时段上传，
+不含窗口标题、网页路径或搜索词。订阅邮箱只有在你主动填写并保存后才会发出去，不填就不发
+（详见[隐私声明](#隐私声明)）
 
-- **数据接收** — 按「设备 + 日期」整块覆盖写入，重传不会让时长翻倍
-- **每日 / 每周报告邮件** — 次日 00:03 发送前一天报告给订阅用户：报告日为周一~周六时是
-  **当天**日报，周日换成**整周周报**。每天恒定一封，不重复发
-- **漏发自愈** — 重启或漏发后自动补发前几天，靠数据库唯一键防止重复
-- **管理接口** — 查设备、查发送记录、手工触发（dry_run 可先预览不真发）
+## 运行界面
 
-**两边共有**
-
-- **隐私保护** — 不采集键盘输入、不截屏；应用上传仅含应用名和时长，网站图表另需主动开启域名、每小时用量及起止时段上传，
-  不含窗口标题、网页路径或搜索词。订阅邮箱只有在你主动填写并保存后才会发出去，不填就不发
-  （详见[隐私声明](#隐私声明)）
-
-## 运行与邮件预览
-
-以下图片使用合成演示数据生成，不含真实使用记录或收件邮箱。点击邮件图片可查看大图。
-
-### 客户端运行界面
+以下图片使用合成演示数据生成，不含真实使用记录或收件邮箱。
 
 应用排行与网站时间线直接显示在页面内，支持日期切换。
 
-![客户端深色界面：应用排行、每小时使用和网站时间线](server/docs/images/client-dark.png)
+![客户端深色界面：应用排行、每小时使用和网站时间线](docs/images/client-dark.png)
 
 <details>
 <summary>查看浅色界面</summary>
 
-![客户端浅色界面](server/docs/images/client-light.png)
+![客户端浅色界面](docs/images/client-light.png)
 
 </details>
-
-### 周报邮件
-
-周报以柔色堆叠柱分别展示每天的软件与网站时长构成，并以折线标出网站每日总用时；以两张「日期 × 小时」热力图分别展示软件与网站使用强度，
-另有网站类型占比饼图；不再插入旧应用时间线。缺失日期留空，不当作零使用。
-网站柱图按实际时长展开，只有短时且合计占比小的尾项才合并为“其他”；网站类型百分比标在饼图上。
-常见网站在邮件图例和时段图中显示中/英文站点名；未识别域名保留原样，统计仍按原域名计算。
-日报网站使用时段图展示当天累计使用至少 1 分钟的所有网站；不足 1 分钟的网站仍计入总时长。
-仅参考 ECharts 视觉风格：邮件图表由 Python 生成静态内嵌 PNG，不依赖 ECharts JS、Node.js 或浏览器。
-
-[![周报邮件：软件与网站每日堆叠柱、双热力图及网站类型饼图](server/docs/images/mail-weekly.png)](server/docs/images/mail-weekly.png)
-
-<details>
-<summary>查看日报邮件</summary>
-
-[![日报邮件：软件使用时段和时长、网站甘特图、带总时长的每小时堆叠柱与类型饼图](server/docs/images/mail-daily.png)](server/docs/images/mail-daily.png)
-
-</details>
-
-邮件图片由本项目 HTML 模板离线渲染，具体邮箱的字体与布局可能略有不同。
 
 ## 目录结构
 
 ```
 TimeTrace/
 ├── client/    客户端（打包成 TimeTrace.exe）→ client/README.md
-├── server/    FastAPI 服务端（部署到云服务器）  → server/README.md
-└── tests/     两边共用的单元测试
+├── docs/      界面截图等文档图片
+└── tests/     客户端单元测试
 ```
 
-两个目录**各自是一棵导入树的根**，包内一律用「以自己这个根为起点」的绝对导入，
-不写相对导入（`from core.storage import ...` / `from db import users`）。
-写错了不会报错，只会静默坏掉，所以两个目录的 README 里都单独讲了这件事。
+`client/` 是一棵导入树的根，包内一律用「以 `client/` 为起点」的绝对导入，
+不写相对导入（`from core.storage import ...`）。
+写错了不会报错，只会静默坏掉，所以 `client/README.md` 里单独讲了这件事。
 
-`tests/` 里的引导代码（`tests/__init__.py`）把 `client/` 和 `server/` 都加进
-`sys.path`（client 在前，避免两边同名模块互相遮蔽），所以一份测试代码能同时测两边。
+`tests/` 里的引导代码（`tests/__init__.py`）把 `client/` 加进
+`sys.path`，所以测试代码能直接导入客户端模块。
 
 ## 快速开始
 
@@ -110,9 +81,6 @@ TimeTrace/
 
 ### 方式二：从源码运行
 
-仓库同时包含 `client/` 和 `server/` 源码，两者可分别运行和部署。
-服务端使用 [独立部署说明](server/deploy/README.md)；以下命令用于运行桌面客户端。
-
 ```bash
 git clone https://github.com/sowidy/TimeTrace.git
 cd TimeTrace
@@ -120,7 +88,7 @@ pip install -r client/requirements.txt
 python client/main.py
 ```
 
-（`.venv` 建在仓库根目录即可，`client/` 和 `server/` 都用它。）
+（`.venv` 建在仓库根目录即可。）
 
 ### 方式三：自行打包
 
@@ -138,30 +106,23 @@ pyinstaller app.spec --clean
 
 ### 服务端
 
-```bash
-pip install -r server/requirements.txt
-cd server
-uvicorn app:app --host 0.0.0.0 --port 8000
-```
-
-建库、配置 `.env`、开放端口等完整步骤见 [server/README.md](server/README.md#部署)。
+服务端在独立仓库 [`sowidy/TimeTraceServer`](https://github.com/sowidy/TimeTraceServer)，
+部署步骤见那边的 README。客户端不依赖服务端也能完整使用。
 
 ## 测试
 
 ```bash
 .venv/Scripts/python.exe -m unittest discover -s tests -t . -v
-.venv/Scripts/python.exe -m compileall -q client server tests
+.venv/Scripts/python.exe -m compileall -q client tests
 ```
 
-> 用仓库根目录那个 `.venv` 里的 Python。系统自带的 `python` 是 3.13 且没装
-> `pymysql`，直接跑会在 `import db` 那一步就报 `ModuleNotFoundError`。
+> 用仓库根目录那个 `.venv` 里的 Python。
 
 ## 技术栈
 
 | | 用到的 |
 | --- | --- |
 | **客户端** | PySide6 (Qt for Python) · SQLite (WAL) · psutil + Win32 API · 标准库 `urllib` · PyInstaller |
-| **服务端** | FastAPI + uvicorn · MySQL 5.7/8（PyMySQL 驱动）· Pydantic v2 |
 
 ## 隐私声明
 
@@ -181,8 +142,8 @@ uvicorn app:app --host 0.0.0.0 --port 8000
 
 **会发出去的请求：**
 
-1. **每日上传**（`client/net/uploader.py`）。默认开启，可在设置页关掉。
-   发出去的字段**仅限**：设备 ID、主机名、操作系统、客户端版本、可选的订阅邮箱、
+1. **每日上传**（`client/net/uploader.py`）。首次启动时会让用户选择是否开启；
+   之后可在设置页随时关掉。发出去的字段**仅限**：设备 ID、主机名、操作系统、客户端版本、可选的订阅邮箱、
    以及每天的「应用名 / 显示名 / 使用秒数 / 启动次数」。
    **不含**窗口标题、exe 完整路径、文档名、网址等任何内容信息，也不含用户名。
    邮箱字段**只有在你订阅了每日邮件时才有值**，否则是 null —— 光填了邮箱没勾订阅，
@@ -196,19 +157,21 @@ uvicorn app:app --host 0.0.0.0 --port 8000
 4. **可选网站图表上传**。开启“邮件中加入网站图表”后，可手动上传；启用自动上传后也会定期向服务端发送
    网站域名、每日时长、每小时用量及访问起止时段；不发送完整网址、页面标题和搜索词。
    软件使用图是另一项独立的可选上传设置，包含应用名、真实使用起止时刻和每 15 分钟用量，供日报时段图与周报热力图使用。
+5. **删除我的设备数据**。设置页里的按钮，调用服务端 `DELETE /api/v1/device-data/{设备ID}`，
+   用设备 Bearer 令牌校验，只能删自己的数据。
 
 关掉「自动上传」后，程序不会主动发出任何网络请求 —— 只剩下手动点「立即上传」
 「保存订阅」或「测试连接」这几条路。
 
-**服务端：** 数据存在自建的 MySQL 里，不会转给第三方。网站与时间线接口使用设备 Bearer 凭据；
+**服务端：** 数据存在你自建的 MySQL 里，不会转给第三方。网站与时间线接口使用设备 Bearer 凭据；
 旧版基础接口仍使用设备 ID 作为访问凭据，因此设备 ID 和令牌都不应分享。
-
-服务端**自己**配了邮件推送时，会把你上传的「应用名 + 当日时长」汇总成一封信发到
+服务端自己配了邮件推送时，会把你上传的「应用名 + 当日时长」汇总成一封信发到
 你订阅时填的邮箱。发件走的是你自己配置的 SMTP 账号（QQ / 163 / 自建都行），不经
 任何第三方分析服务；不配 SMTP 就没有这回事。细节见
-[server/README.md 的「邮件报告」](server/README.md#邮件报告)。
+[TimeTraceServer](https://github.com/sowidy/TimeTraceServer)。
 
 上传支持 HTTP 或 HTTPS；HTTP 传输未加密，HTTPS 需自行配置证书或反向代理。
+客户端在设置页对公网 HTTP 地址会给出警告。
 **还没有做的（不要以为已经有了）：** 真正的账号体系
 （现在是设备 ID 直连，没有注册/登录/找回）。
 

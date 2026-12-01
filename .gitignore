@@ -53,9 +53,8 @@ dist/
 /artifacts/
 
 # Local-only release/verification helpers. Runtime helpers inside client/ and
-# server/ stay publishable. GitHub Actions were removed at the user's request.
+# server/ stay publishable.
 /tools/
-/.github/
 
 # Working drafts; the maintained public instructions live in README files.
 /WEBSITE_TRACKING_PLAN.md
