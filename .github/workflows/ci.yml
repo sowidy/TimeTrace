@@ -1,0 +1,73 @@
+# TimeTrace client CI — runs on Windows (windows-latest).
+#
+# Layout of this repo (client only):
+#   client/          PySide6 desktop client (import root for absolute imports)
+#   tests/           client tests, run from the repo root
+#   .github/workflows/ci.yml   (this file)
+#
+# TIMEZONE: the tests assume the machine's local time is Beijing (UTC+8).
+# Several tests build naive datetimes and round-trip them through
+# .timestamp(), which is only correct when local time is Beijing — on a
+# UTC runner they fail with exactly 8-hour offsets. The job therefore
+# sets the runner timezone to China Standard Time below. That is an
+# environment fix, not a weaker suite: the same tests pass on a
+# Beijing-time Windows machine.
+#
+# QT_QPA_PLATFORM=offscreen lets the PySide6 widget tests
+# (test_dashboard_ui, test_browser_bridge) run without a display.
+
+name: Client CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set runner timezone to Beijing
+        run: Set-TimeZone -Id "China Standard Time"
+        shell: pwsh
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install client dependencies
+        run: python -m pip install -r client/requirements.txt
+
+      - name: Byte-compile client and tests
+        run: python -m compileall -q client tests
+
+      - name: Run client tests
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: Lint with ruff
+        run: |
+          python -m pip install ruff
+          ruff check client tests
+
+      # Repo rule (see README.md): client/ is its own import tree and uses
+      # absolute imports only ("from core ..."), never relative ones
+      # ("from . ..."). A wrong relative import does not raise — it silently
+      # resolves to the wrong module or fails only at runtime — so CI
+      # enforces it.
+      - name: Forbid relative imports in client/
+        shell: bash
+        run: |
+          if grep -rnE '^[[:space:]]*(from \.|import \.)' client/ --include='*.py'; then
+            echo "::error::Relative imports found in client/ — use absolute imports (see README.md)."
+            exit 1
+          fi
