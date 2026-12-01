@@ -7,7 +7,7 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from unittest import mock
 from uuid import uuid4
 
